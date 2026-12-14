@@ -1,10 +1,11 @@
 # Deployment IndoApps-Presentasi
 
 Dokumen ini menjelaskan hosting yang dipilih, alasannya, konfigurasi yang sudah
-disiapkan di repository, dan langkah yang masih memerlukan akses akun hosting.
+disiapkan di repository, dan cara mengelola situs setelah online.
 
-Status: **persiapan selesai dan teruji lokal; deployment menunggu akun hosting.**
-Website belum online sampai langkah Bagian 5 dijalankan.
+Status: **online dan terverifikasi.**
+URL: **https://website-laporan.alwaysdata.net**
+Dideploy: 14 Desember 2026, akun alwaysdata `website-laporan`.
 
 ---
 
@@ -103,6 +104,7 @@ cache aktif) berhasil:
 | `deploy/alwaysdata/deploy.sh` | Skrip deploy/update di server: `git reset --hard origin/main`, `composer install --no-dev`, buat `.env` + `APP_KEY` bila belum ada, lalu `artisan optimize` |
 | `.gitignore` | `/public/build` tidak lagi diabaikan agar aset hasil build ikut ter-deploy tanpa Node.js di server |
 | `public/build/*` | Hasil build Vite terbaru (CSS 101,16 KB; JS 20,36 KB) |
+| `public/.htaccess` | Tambahan aturan redirect HTTP → HTTPS (dengan guard `X-Forwarded-Proto` agar tidak loop) |
 
 Tidak ada perubahan pada desain, konten, route, atau komponen aplikasi.
 
@@ -130,88 +132,54 @@ Jangan menyalin `APP_KEY` lokal ke server.
 
 ---
 
-## 5. Langkah yang memerlukan akun Anda
+## 5. Kondisi server saat ini
 
-Saya tidak bisa mendaftar, memverifikasi email, atau membuat site di akun Anda.
-Ikuti langkah ini, lalu beri tahu saya nama akunnya.
+| Item | Nilai |
+|---|---|
+| Akun | `website-laporan` |
+| SSH | `ssh-website-laporan.alwaysdata.net`, user `website-laporan` |
+| PHP | 8.5.13 (CLI dan CGI), Composer 2.11.3 |
+| Lokasi proyek | `/home/website-laporan/indoapps` |
+| Document root | `/home/website-laporan/www` → symlink ke `/home/website-laporan/indoapps/public` |
+| Situs | `website-laporan.alwaysdata.net`, tipe PHP |
+| HTTPS | Aktif; HTTP dialihkan 301 ke HTTPS oleh `public/.htaccess` |
+| `.env` | Dibuat di server; `APP_KEY` dibuat di server, tidak ada di repository |
+| Cache | config, route, view, dan events ter-cache (`artisan optimize`) |
+| Disk terpakai | 65 MB dari 1 GB |
 
-### 5.1 Buat akun
+Symlink dipakai agar document root bawaan panel (`~/www`) tidak perlu diubah
+manual dan `index.php` tidak dipindah. Folder `~/www-default` adalah halaman
+default alwaysdata yang lama; tidak dipakai dan boleh dihapus.
 
-1. Buka https://www.alwaysdata.com/en/register/?p=2012
-2. Daftar dengan email Anda (atau Google/Apple), setujui privacy policy.
-3. Verifikasi email bila diminta.
-4. Catat **nama akun** yang dipilih (mis. `indoapps`). Alamat situs nanti:
-   `https://indoapps.alwaysdata.net`.
+Idle time situs memakai nilai default (proses FastCGI berhenti setelah beberapa
+menit tanpa request dan otomatis hidup lagi pada request berikutnya, tanpa cold
+start berarti). Bila ingin proses tidak pernah berhenti, ubah
+**Web → Sites → site → Advanced → Idle time** menjadi `0`.
 
-### 5.2 Buat user SSH
-
-1. Masuk ke https://admin.alwaysdata.com
-2. **Remote access → SSH/SFTP → Add**.
-3. Isi nama user dan password kuat (atau tambahkan public key).
-4. Catat host: `ssh-<nama-akun>.alwaysdata.net`, port `22`.
-
-### 5.3 Pilih cara deploy
-
-**Cara A — saya yang deploy (disarankan).**
-Saya buatkan pasangan kunci SSH lokal; Anda menempelkan **public key** ke user
-SSH di panel (Remote access → SSH/SFTP → kunci). Private key tidak pernah
-dikirim ke mana pun. Setelah itu saya jalankan seluruh proses dan verifikasi.
-Yang perlu Anda kirim ke saya: nama akun dan username SSH — **bukan password**.
-
-**Cara B — Anda jalankan sendiri.**
-Ikuti perintah di 5.4; tempelkan output jika ada error.
-
-### 5.4 Perintah di server (setelah 5.1–5.3)
+### 5.1 Instalasi ulang dari nol (bila suatu saat perlu)
 
 ```bash
 ssh <user>@ssh-<akun>.alwaysdata.net
-mkdir -p ~/www
-cd ~/www
-git clone https://github.com/damarnararya3-svg/website-presentasi-pkl.git indoapps
-cd indoapps
-APP_URL="https://<akun>.alwaysdata.net" bash deploy/alwaysdata/deploy.sh
+git clone https://github.com/damarnararya3-svg/website-presentasi-pkl.git ~/indoapps
+APP_URL="https://<akun>.alwaysdata.net" bash ~/indoapps/deploy/alwaysdata/deploy.sh
+# arahkan document root ke public: ganti ~/www dengan symlink
+mv ~/www ~/www-default && ln -s ~/indoapps/public ~/www
 ```
 
-Skrip akan berhenti dengan pesan bila `.env` baru dibuat; jalankan sekali lagi
-tanpa `APP_URL` bila perlu. Hasil akhir yang diharapkan:
+Di panel **Web → Sites → Add a site**: alamat `<akun>.alwaysdata.net`, tipe
+**PHP**, root `/home/<akun>/www`, PHP 8.3 atau lebih baru, HTTPS aktif.
 
-```
-Selesai. Cek: Laravel Framework 12.x
-```
+### 5.2 Verifikasi yang sudah dijalankan
 
-### 5.5 Buat site di panel
-
-**Web → Sites → Add a site**
-
-| Field | Nilai |
-|---|---|
-| Addresses | `<akun>.alwaysdata.net` |
-| Type | **PHP** |
-| Root directory | `/home/<akun>/www/indoapps/public` |
-| PHP version | 8.3 (8.2–8.6 semuanya didukung) |
-| SSL | Aktifkan HTTPS dan redirect HTTP → HTTPS |
-| Advanced → Idle time | `0` (jangan berhenti karena idle) |
-
-Simpan. Tunggu sertifikat Let's Encrypt terbit (biasanya beberapa menit).
-
-### 5.6 Verifikasi
-
-```bash
-curl -I https://<akun>.alwaysdata.net
-curl -I https://<akun>.alwaysdata.net/build/assets/app-Ck6HKKqK.css
-```
-
-Yang diharapkan: `HTTP/2 200` dan `content-type: text/html` / `text/css`.
-Lalu buka di browser dan periksa:
-
-- [ ] Slide 1 tampil, font dan warna benar.
-- [ ] Sidebar 12 slide bisa diklik; URL berubah (`?slide=…`).
-- [ ] Slide 4: detail Struktur Organisasi terbuka; tombol "Baca selengkapnya"
-      bekerja per card.
-- [ ] Slide 5: detail bulan terbuka.
-- [ ] Lightbox gambar bekerja.
-- [ ] Tidak ada error 500 dan tidak ada aset 404 di tab Network.
-- [ ] `APP_DEBUG` tetap `false` (halaman error tidak menampilkan stack trace).
+- `/`, `/?slide=6`, `/?slide=4&detail=struktur-organisasi`,
+  `/profil-perusahaan/struktur-organisasi`, `/perjalanan-pkl/juli`,
+  `/sistem-visual` → HTTP 200.
+- 12 slide panel, 23 gambar + CSS/JS/2 font → HTTP 200.
+- Route tidak dikenal → 404; `?slide=999` → redirect ke `?slide=1`.
+- Headless Chrome: tanpa error console, tanpa request gagal, font termuat,
+  navigasi 1 → 7 berfungsi, expand/collapse deskripsi bekerja, drawer mobile
+  selebar 300 px pada viewport 390 px, tanpa overflow horizontal.
+- Halaman error tidak menampilkan stack trace (`APP_DEBUG=false`).
 
 ---
 
@@ -230,8 +198,8 @@ git push origin main
 Di server:
 
 ```bash
-ssh <user>@ssh-<akun>.alwaysdata.net
-bash ~/www/indoapps/deploy/alwaysdata/deploy.sh
+ssh website-laporan@ssh-website-laporan.alwaysdata.net
+bash ~/indoapps/deploy/alwaysdata/deploy.sh
 ```
 
 `public/build` ikut ter-commit, jadi server tidak perlu Node.js. Jika lupa

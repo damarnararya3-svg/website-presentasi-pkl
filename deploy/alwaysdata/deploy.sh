@@ -6,7 +6,7 @@
 #   APP_URL="https://<akun>.alwaysdata.net" bash deploy/alwaysdata/deploy.sh
 #
 # Update berikutnya (tanpa APP_URL, .env sudah ada):
-#   bash ~/www/indoapps/deploy/alwaysdata/deploy.sh
+#   bash ~/indoapps/deploy/alwaysdata/deploy.sh
 #
 # Skrip ini TIDAK menyentuh .env yang sudah ada, tidak menjalankan migrasi,
 # dan tidak mengubah data apa pun. Aset frontend sudah ikut di repository
@@ -14,7 +14,7 @@
 
 set -euo pipefail
 
-APP_DIR="${APP_DIR:-$HOME/www/indoapps}"
+APP_DIR="${APP_DIR:-$HOME/indoapps}"
 BRANCH="${BRANCH:-main}"
 PHP_BIN="${PHP_BIN:-php}"
 
@@ -67,5 +67,4 @@ chmod -R u+rwX storage bootstrap/cache
 
 echo
 echo "Selesai. Cek: $("$PHP_BIN" artisan --version)"
-echo "Langkah berikutnya: pastikan root site di panel alwaysdata menunjuk ke:"
-echo "  $APP_DIR/public"
+echo "Document root situs (via symlink ~/www): $APP_DIR/public"

@@ -5,6 +5,12 @@
 
     RewriteEngine On
 
+    # Paksa HTTPS. Guard X-Forwarded-Proto mencegah loop bila SSL
+    # dihentikan oleh proxy di depan Apache.
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
